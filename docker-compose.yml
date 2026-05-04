@@ -1,0 +1,69 @@
+version: "3.9"
+
+services:
+  ride-watcher:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smart-ride-watcher
+    ports:
+      - "8080:8080"
+    environment:
+      # ── Required: your real addresses ──────────────────────────────────
+      - PICKUP_ADDRESS=1234 Home Street, San Francisco, CA 94103
+      - DROP_ADDRESS=5678 Market Street, San Francisco, CA 94105
+
+      # ── Alert threshold (USD) ──────────────────────────────────────────
+      - PRICE_THRESHOLD=20.0
+
+      # ── Set to false to enable real browser scraping ───────────────────
+      - MOCK_MODE=true
+
+      # ── REST API key — change before deploying ─────────────────────────
+      - API_KEY=change-me-before-production
+
+      # ── Email alerts (optional) ────────────────────────────────────────
+      - EMAIL_ENABLED=false
+      - EMAIL_TO=
+      - MAIL_USERNAME=
+      - MAIL_PASSWORD=
+
+      # ── Slack alerts (optional) ────────────────────────────────────────
+      - SLACK_ENABLED=false
+      - SLACK_WEBHOOK_URL=
+
+      # ── SMS via Twilio (optional) ──────────────────────────────────────
+      - SMS_ENABLED=false
+      - SMS_TO=
+      - TWILIO_ACCOUNT_SID=
+      - TWILIO_AUTH_TOKEN=
+      - TWILIO_FROM_NUMBER=
+
+      # Spring timezone
+      - TZ=America/Los_Angeles
+    volumes:
+      - ./config:/app/config:ro
+    restart: unless-stopped
+    healthcheck:
+      # Pass API key so the health endpoint can authenticate
+      test: ["CMD", "curl", "-f",
+             "-H", "X-API-Key: ${API_KEY:-change-me-before-production}",
+             "http://localhost:8080/api/prices/stats"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ── Optional Redis for persistent history ──────────────────────────────────
+  # Uncomment to enable Redis-backed storage
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: ride-watcher-redis
+  #   ports:
+  #     - "6379:6379"
+  #   volumes:
+  #     - redis-data:/data
+  #   restart: unless-stopped
+
+# volumes:
+#   redis-data:

@@ -1,0 +1,25 @@
+# Maven build output
+target/
+*.class
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+*.suo
+*.user
+
+# Playwright browser binaries (downloaded at build time)
+.playwright/
+
+# Environment / secrets
+.env
+*.env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Spring Boot local config overrides with real credentials
+config/application-local.yml
+config/application-prod.yml

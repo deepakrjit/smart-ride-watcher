@@ -1,0 +1,104 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: smart-ride-watcher
+
+  # ── Email (optional) ─────────────────────────────────────────────────────
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+# ── Ride Watcher Configuration ───────────────────────────────────────────────
+ride-watcher:
+  # ─── REQUIRED: set your real addresses here or override via env vars ──────
+  pickup-address: ${PICKUP_ADDRESS:1234 Home Street, San Francisco, CA 94103}
+  drop-address:   ${DROP_ADDRESS:5678 Market Street, San Francisco, CA 94105}
+
+  # ─── Alert threshold (USD) ───────────────────────────────────────────────
+  price-threshold: ${PRICE_THRESHOLD:20.0}
+
+  # ─── How many snapshots to keep in the rolling window ───────────────────
+  history-size: 20
+
+  # ─── Surge is flagged when current price exceeds (average × multiplier) ─
+  surge-detection-multiplier: 1.5
+
+  # ─── Set true to skip real browser scraping and use random mock data ─────
+  mock-mode: ${MOCK_MODE:true}
+
+  # ─── Set false to launch a visible browser window (debug mode) ───────────
+  headless-browser: ${HEADLESS:true}
+
+  # ─── REST API key — required in X-API-Key header for all endpoints ───────
+  api-key: ${API_KEY:}
+
+  time-window:
+    start-time: "07:50"
+    end-time:   "08:10"
+
+  notification:
+    # ─── Email alert ─────────────────────────────────────────────────────
+    email-enabled:  ${EMAIL_ENABLED:false}
+    email-to:       ${EMAIL_TO:}
+
+    # ─── Slack webhook alert ─────────────────────────────────────────────
+    slack-enabled:     ${SLACK_ENABLED:false}
+    slack-webhook-url: ${SLACK_WEBHOOK_URL:}
+
+    # ─── SMS via Twilio ───────────────────────────────────────────────────
+    sms-enabled:        ${SMS_ENABLED:false}
+    sms-to:             ${SMS_TO:}
+    twilio-account-sid: ${TWILIO_ACCOUNT_SID:}
+    twilio-auth-token:  ${TWILIO_AUTH_TOKEN:}
+    twilio-from-number: ${TWILIO_FROM_NUMBER:}
+
+# ── Resilience4j ─────────────────────────────────────────────────────────────
+resilience4j:
+  retry:
+    instances:
+      scraper:
+        max-attempts: 3
+        wait-duration: 2s
+        exponential-backoff-multiplier: 2.0
+        retry-exceptions:
+          - com.ridewatcher.exception.ScraperException
+        ignore-exceptions:
+          - com.ridewatcher.exception.CaptchaBlockedException
+
+  circuit-breaker:
+    instances:
+      scraper:
+        # Open circuit after 50% failures in a 5-call sliding window
+        failure-rate-threshold: 50
+        # Stay open for 60s before allowing a single probe call (HALF_OPEN)
+        wait-duration-in-open-state: 60s
+        sliding-window-size: 5
+        sliding-window-type: COUNT_BASED
+
+  rate-limiter:
+    instances:
+      triggerEndpoint:
+        # Max 5 manual /trigger calls per minute to avoid hammering scrape targets
+        limit-for-period: 5
+        limit-refresh-period: 1m
+        timeout-duration: 0
+
+# ── Logging ──────────────────────────────────────────────────────────────────
+logging:
+  level:
+    root:                  INFO
+    com.ridewatcher:       DEBUG
+    com.microsoft.playwright: WARN
+    io.github.resilience4j: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
